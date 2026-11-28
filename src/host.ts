@@ -1,0 +1,131 @@
+import type { Pt, Rect } from './math.js';
+
+/**
+ * Усе, що у WPF-версії робили Window + SetWindowPos.
+ * Два втілення: вікно браузера (демо) і справжнє вікно Electron (поні на робочому столі).
+ */
+export interface Host {
+  /** Робоча область екрана. */
+  readonly workArea: Rect;
+  /** Поточна позиція вікна (аналог Window.Left / Window.Top). */
+  readonly position: Pt;
+  /** Розмір вікна. */
+  resize(width: number, height: number): void;
+  /** Пряме переміщення (аналог присвоєння Left/Top). */
+  place(x: number, y: number): void;
+  /**
+   * Плавне переміщення. Повертає дробовий залишок, який викликач має
+   * компенсувати зсувом усередині полотна — щоб рух не «клацав» по піксельній сітці.
+   */
+  moveSmooth(point: Pt): Pt;
+  /** Скинути кеш останньої цілочисельної позиції (C#: nativeX = nativeY = int.MinValue). */
+  resetMotionCache(): void;
+  close(): void;
+}
+
+/** Хост для звичайної вебсторінки: «вікно» — це абсолютно позиційований контейнер. */
+export class BrowserHost implements Host {
+  readonly position: Pt = { x: 0, y: 0 };
+
+  constructor(private readonly element: HTMLElement) {
+    element.style.position = 'fixed';
+    element.style.left = '0';
+    element.style.top = '0';
+    element.style.willChange = 'transform';
+  }
+
+  get workArea(): Rect {
+    return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+  }
+
+  resize(width: number, height: number) {
+    this.element.style.width = `${width}px`;
+    this.element.style.height = `${height}px`;
+  }
+
+  place(x: number, y: number) {
+    this.position.x = x;
+    this.position.y = y;
+    this.element.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  }
+
+  /** У браузері CSS-трансформи й так дробові, тож залишку немає. */
+  moveSmooth(point: Pt): Pt {
+    this.place(point.x, point.y);
+    return { x: 0, y: 0 };
+  }
+
+  resetMotionCache() {}
+
+  close() {
+    this.element.remove();
+  }
+}
+
+/** Міст, який preload Electron кладе у window. */
+export interface PonyBridge {
+  workArea(): Rect;
+  setBounds(width: number, height: number): void;
+  setPosition(x: number, y: number): void;
+  close(): void;
+}
+
+declare global {
+  interface Window { ponyBridge?: PonyBridge }
+}
+
+/**
+ * Хост Electron: точний аналог трюку з SetWindowPos.
+ * Вікно позиціонується цілими пристроєвими пікселями одним викликом,
+ * а дробовий залишок лишається у візуалі.
+ */
+export class ElectronHost implements Host {
+  readonly position: Pt = { x: 0, y: 0 };
+  private lastX = Number.NaN;
+  private lastY = Number.NaN;
+
+  constructor(private readonly bridge: PonyBridge) {}
+
+  get workArea(): Rect {
+    return this.bridge.workArea();
+  }
+
+  resize(width: number, height: number) {
+    this.bridge.setBounds(Math.ceil(width), Math.ceil(height));
+  }
+
+  place(x: number, y: number) {
+    this.position.x = x;
+    this.position.y = y;
+    this.bridge.setPosition(x, y);
+  }
+
+  moveSmooth(point: Pt): Pt {
+    const scale = window.devicePixelRatio || 1;
+    const deviceX = Math.round(point.x * scale);
+    const deviceY = Math.round(point.y * scale);
+    const snappedX = deviceX / scale;
+    const snappedY = deviceY / scale;
+    if (deviceX !== this.lastX || deviceY !== this.lastY) {
+      this.bridge.setPosition(snappedX, snappedY);
+      this.lastX = deviceX;
+      this.lastY = deviceY;
+      this.position.x = snappedX;
+      this.position.y = snappedY;
+    }
+    return { x: point.x - snappedX, y: point.y - snappedY };
+  }
+
+  resetMotionCache() {
+    this.lastX = Number.NaN;
+    this.lastY = Number.NaN;
+  }
+
+  close() {
+    this.bridge.close();
+  }
+}
+
+export function createHost(element: HTMLElement): Host {
+  return window.ponyBridge ? new ElectronHost(window.ponyBridge) : new BrowserHost(element);
+}

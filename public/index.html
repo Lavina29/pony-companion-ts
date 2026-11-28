@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Pony Companion</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+  /* У браузерному демо фон видно, в Electron вікно прозоре. */
+  body.demo { background: linear-gradient(160deg, #1b1430, #2d1f3f 60%, #120d20); }
+  .pony-root { cursor: grab; user-select: none; -webkit-user-drag: none; }
+  .pony-root:active { cursor: grabbing; }
+  .pony-root canvas { display: block; pointer-events: none; }
+  .pony-menu {
+    position: fixed; z-index: 10; min-width: 240px; padding: 4px;
+    background: #211a33; color: #f0e7ff; border: 1px solid #4a3a6e; border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45); font: 13px/1.5 system-ui, sans-serif;
+  }
+  .pony-menu button {
+    display: block; width: 100%; padding: 6px 10px; text-align: left;
+    background: none; border: 0; color: inherit; font: inherit; border-radius: 5px; cursor: pointer;
+  }
+  .pony-menu button:hover { background: #3a2d5c; }
+  .pony-report { padding: 16px; color: #b9ffcf; background: #10151a; font: 12px/1.6 ui-monospace, monospace; white-space: pre-wrap; }
+  .pony-report.failed { color: #ffb4b4; }
+</style>
+</head>
+<body class="demo">
+<script type="module" src="./main.js"></script>
+</body>
+</html>
