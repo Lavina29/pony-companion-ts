@@ -56,11 +56,15 @@ RGBA, тож усі попіксельні умови в `glow.ts` і `sprites.t
 ## Запуск
 
 ```bash
-npm install          # потрібен лише для Electron і типів
+npm install          # обов'язково перший раз: звідси береться tsc
+npm run build        # зібрати (саме `npm run`, не `npm build`)
 npm run serve        # http://localhost:5173 — демо у браузері
 npm test             # геометричні self-test'и у Node, без браузера
 npm start            # десктопна поні через Electron
 ```
+
+Скрипти крос-платформні: замість `cp` використовується `scripts/prepare.mjs`,
+бо на Windows `npm run` запускає `cmd.exe`, де команди `cp` немає.
 
 ### Спрайти
 

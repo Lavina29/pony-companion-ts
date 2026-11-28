@@ -4,8 +4,8 @@
   "description": "Порт WPF-застосунку Pony Companion на TypeScript + Canvas 2D",
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json && cp public/index.html dist/",
-    "build:electron": "tsc -p tsconfig.electron.json",
+    "build": "tsc -p tsconfig.json && node scripts/prepare.mjs web",
+    "build:electron": "tsc -p tsconfig.electron.json && node scripts/prepare.mjs electron",
     "serve": "npm run build && node scripts/serve.mjs",
     "test": "npm run build && node scripts/check-geometry.mjs",
     "start": "npm run build && npm run build:electron && electron build/main.js"
