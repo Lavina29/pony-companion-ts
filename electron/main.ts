@@ -21,6 +21,15 @@ function create() {
   window.on('closed', () => { window = null });
 }
 
+function createBanerWindow() {
+  window = new BrowserWindow({
+    width: 720,
+    height: 1080
+  })
+  window.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
+  window.on('closed', () => { window = null })
+}
+
 ipcMain.on('pony:work-area', (event) => {
   const { x, y, width, height } = screen.getPrimaryDisplay().workArea;
   event.returnValue = { left: x, top: y, width, height };
@@ -39,4 +48,5 @@ ipcMain.on('pony:set-position', (_event, x: number, y: number) => {
 ipcMain.on('pony:close', () => window?.close());
 
 app.whenReady().then(create);
+app.whenReady().then(createBanerWindow)
 app.on('window-all-closed', () => app.quit());
