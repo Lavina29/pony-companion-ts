@@ -7,13 +7,12 @@
   html, body { margin: 0; height: 100%; }
   body {
     display: flex; align-items: center; justify-content: center;
-    background: linear-gradient(160deg, #1b1430, #2d1f3f 60%, #120d20);
+    background: #1b1430;
     color: #f0e7ff; font: 14px/1.6 system-ui, sans-serif;
   }
   .card {
     width: min(560px, 86vw); padding: 28px 32px; text-align: center;
     background: #211a33; border: 1px solid #4a3a6e; border-radius: 12px;
-    box-shadow: 0 10px 30px rgba(0,0,0,.45);
   }
   h1 { margin: 0 0 4px; font-size: 20px; }
   .muted { color: #a996c9; }
@@ -33,7 +32,10 @@
   <div class="card">
     <h1>Банер</h1>
     <p class="muted">Заготовка вікна. Логіка ґачі підключається окремо.</p>
-    <div class="slot">Тут буде банер і результат пулу</div>
+    <div class="slot">
+        <button id="pull" type="button">Pull</button>
+        <p id="output">Тут з'явиться текст</p>
+    </div>
     <button id="close" type="button">Закрити</button>
     <small id="status" class="muted"></small>
   </div>

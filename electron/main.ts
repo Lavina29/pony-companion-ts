@@ -23,17 +23,14 @@ function create() {
 }
 
 function createBanerWindow() {
-  // На відміну від вікна поні — звичайне: з рамкою, у панелі задач, із власним
-  // вужчим мостом. Висота підганяється під робочу область, бо 1080 не влізає
-  // в більшість екранів разом із панеллю задач.
-  const { height: workHeight } = screen.getPrimaryDisplay().workArea;
+  const { height: workHeight } = screen.getPrimaryDisplay().workArea
   banerWindow = new BrowserWindow({
     width: 720,
     height: Math.min(900, workHeight - 40),
-    webPreferences: { preload: path.join(__dirname, 'baner-preload.js') },
+    webPreferences: { preload: path.join(__dirname, 'baner-preload.js') }
   });
-  banerWindow.loadFile(path.join(__dirname, '..', 'dist', 'baner.html'));
-  banerWindow.on('closed', () => { banerWindow = null });
+  banerWindow.loadFile(path.join(__dirname, '..', 'dist', 'baner.html'))
+  banerWindow.on('closed', () => { banerWindow = null })
 }
 
 ipcMain.on('pony:work-area', (event) => {
@@ -53,7 +50,7 @@ ipcMain.on('pony:set-position', (_event, x: number, y: number) => {
 
 ipcMain.on('pony:close', () => ponyWindow?.close());
 
-ipcMain.on('baner:close', () => banerWindow?.close());
+ipcMain.on('baner:close', () => banerWindow?.close())
 
 app.whenReady().then(() => {
   create();
