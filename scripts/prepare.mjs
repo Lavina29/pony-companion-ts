@@ -9,6 +9,9 @@ import { dirname, join } from 'node:path';
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const target = process.argv[2];
 
+/** Сторінки-рендерери: по одній на вікно Electron. */
+const PAGES = ['index.html', 'baner.html'];
+
 async function copySprites(dist) {
   let names = [];
   try {
@@ -24,8 +27,10 @@ async function copySprites(dist) {
 if (target === 'web') {
   const dist = join(root, 'dist');
   await mkdir(dist, { recursive: true });
-  await copyFile(join(root, 'public', 'index.html'), join(dist, 'index.html'));
-  console.log('dist/index.html');
+  for (const page of PAGES) {
+    await copyFile(join(root, 'public', page), join(dist, page));
+    console.log(`dist/${page}`);
+  }
   await copySprites(dist);
 } else if (target === 'electron') {
   // Корінний package.json має "type": "module", а головний процес Electron
