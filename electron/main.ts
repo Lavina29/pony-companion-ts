@@ -1,11 +1,12 @@
 import { app, BrowserWindow, ipcMain, screen } from 'electron';
 import path from 'node:path';
 
-let window: BrowserWindow | null = null;
+let ponyWindow: BrowserWindow | null = null;
+let banerWindow: BrowserWindow | null = null
 
 function create() {
   // Аналог WindowStyle.None + AllowsTransparency + Topmost + ShowInTaskbar=false.
-  window = new BrowserWindow({
+    ponyWindow = new BrowserWindow({
     width: 420,
     height: 460,
     frame: false,
@@ -16,18 +17,19 @@ function create() {
     hasShadow: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
-  window.setAlwaysOnTop(true, 'screen-saver');
-  window.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
-  window.on('closed', () => { window = null });
+  ponyWindow.setAlwaysOnTop(true, 'screen-saver');
+  ponyWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  ponyWindow.on('closed', () => { ponyWindow = null });
 }
 
 function createBanerWindow() {
-  window = new BrowserWindow({
+    banerWindow = new BrowserWindow({
     width: 720,
-    height: 1080
+    height: 1080,
+    webPreferences: { preload: path.join(__dirname, 'baner-preload.js') }
   })
-  window.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
-  window.on('closed', () => { window = null })
+  banerWindow.loadFile(path.join(__dirname, '..', 'dist', 'baner.html'))
+  banerWindow.on('closed', () => { banerWindow = null })
 }
 
 ipcMain.on('pony:work-area', (event) => {
@@ -36,13 +38,13 @@ ipcMain.on('pony:work-area', (event) => {
 });
 
 ipcMain.on('pony:set-bounds', (_event, width: number, height: number) => {
-  window?.setSize(Math.ceil(width), Math.ceil(height));
+  ponyWindow?.setSize(Math.ceil(width), Math.ceil(height));
 });
 
 ipcMain.on('pony:set-position', (_event, x: number, y: number) => {
   // ElectronHost уже прив'язав координату до цілого ПРИСТРОЄВОГО пікселя,
   // тож тут значення передається як є — заокруглення тільки зіпсувало б його на HiDPI.
-  window?.setPosition(x, y);
+  ponyWindow?.setPosition(x, y);
 });
 
 ipcMain.on('pony:close', () => window?.close());
