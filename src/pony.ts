@@ -24,6 +24,24 @@ const EYE_BLUR = 4;
 const MANE_BLUR = 3;
 
 /**
+ * Вікно поні — прямокутник сталого розміру, який лише пересувається по екрану.
+ * Розмір порахований під найбільшу поні з меню, тож зміна розміру більше не
+ * чіпає вікно: міняється тільки те, як тіло розкладене всередині нього.
+ */
+export const MAX_PONY_SIZE = 280;
+
+/** Поля навколо тіла (успадковані від WPF-версії): там у них жив вогонь. */
+const MARGIN_SIDE = 32;
+const MARGIN_TOP = 56;
+const MARGIN_BOTTOM = 32;
+
+/** Запас, щоб поні не обрізалася, коли обертається на 360°. */
+const ROTATION_PADDING = Math.ceil((MAX_PONY_SIZE * (Math.SQRT2 - 1)) / 2) + 4;
+
+export const WINDOW_WIDTH = MAX_PONY_SIZE + 2 * MARGIN_SIDE + 2 * ROTATION_PADDING;
+export const WINDOW_HEIGHT = MAX_PONY_SIZE + MARGIN_TOP + MARGIN_BOTTOM + 2 * ROTATION_PADDING;
+
+/**
  * Стан-машина поведінки + рендер усіх шарів в одне полотно.
  *
  * state: 0 — ходьба, 4 — спокій, 5/7 — реакції, 6 — сон.
@@ -43,11 +61,12 @@ export class Pony {
   readonly hidden = new Set<Layer>();
 
   size = 210;
-  width = 0;
-  height = 0;
-  rotationPadding = 0;
-  baseX = 32;
-  baseY = 56;
+  /** Розмір вікна — константа на весь час роботи. */
+  readonly width = WINDOW_WIDTH;
+  readonly height = WINDOW_HEIGHT;
+  /** Лівий верхній кут тіла всередині вікна. */
+  baseX = 0;
+  baseY = 0;
 
   paused = false;
   dragging = false;
@@ -129,44 +148,56 @@ export class Pony {
 
     this.petSource = this.frames[4];
     this.resizePet();
+    // Єдиний раз за весь час роботи: далі вікно тільки пересувається.
+    this.host.resize(this.width, this.height);
 
     const area = this.host.workArea;
-    this.host.place(rectRight(area) - this.width - 30, rectBottom(area) - this.height);
+    this.place(rectRight(area) - this.size - 30, rectBottom(area) - this.size);
     this.worldX = this.left;
   }
 
-  get left() { return this.host.position.x }
-  get top() { return this.host.position.y }
+  /**
+   * Позиція ТІЛА поні на екрані, а не вікна. Вікно більше за тіло на поля для
+   * вогню й на запас для обертання, і якби логіка руху рахувала межі по вікну,
+   * поні зупинялася б за сотню порожніх пікселів від краю екрана.
+   */
+  get left() { return this.host.position.x + this.baseX }
+  get top() { return this.host.position.y + this.baseY }
 
-  /** Пряме переміщення вікна — аналог присвоєння Window.Left / Window.Top. */
+  /** Пряме переміщення — аналог присвоєння Window.Left / Window.Top. */
   place(x: number, y: number) {
-    this.host.place(x, y);
+    this.host.place(x - this.baseX, y - this.baseY);
+  }
+
+  /** Плавне переміщення тіла; повертає дробовий залишок для полотна. */
+  private moveBody(point: Pt): Pt {
+    return this.host.moveSmooth({ x: point.x - this.baseX, y: point.y - this.baseY });
   }
 
   // ---------------------------------------------------------------- геометрія
 
+  /**
+   * Розкладає тіло всередині вікна сталого розміру.
+   * Вікна не торкається: по центру, трохи нижче середини, бо згори потрібно
+   * більше місця під вогонь (ті самі поля 56 / 32, що й у WPF-версії).
+   */
   resizePet() {
-    // Запас, щоб поні не обрізалася, коли обертається на 360°.
-    this.rotationPadding = Math.ceil((this.size * (Math.SQRT2 - 1)) / 2) + 4;
-    this.baseX = 32 + this.rotationPadding;
-    this.baseY = 56 + this.rotationPadding;
-    this.width = this.size + 64 + 2 * this.rotationPadding;
-    this.height = this.size + 88 + 2 * this.rotationPadding;
+    this.baseX = Math.round((this.width - this.size) / 2);
+    this.baseY = Math.round((this.height - this.size + MARGIN_TOP - MARGIN_BOTTOM) / 2);
 
     this.canvas.width = Math.round(this.width * this.pixelRatio);
     this.canvas.height = Math.round(this.height * this.pixelRatio);
     this.canvas.style.width = `${this.width}px`;
     this.canvas.style.height = `${this.height}px`;
-    this.host.resize(this.width, this.height);
 
     for (const fx of [this.fire, this.sparks]) fx.ponySize = this.size;
   }
 
   clampToScreen() {
     const area = this.host.workArea;
-    this.host.place(
-      clamp(this.left, area.left, rectRight(area) - this.width),
-      clamp(this.top, area.top, rectBottom(area) - this.height),
+    this.place(
+      clamp(this.left, area.left, rectRight(area) - this.size),
+      clamp(this.top, area.top, rectBottom(area) - this.size),
     );
   }
 
@@ -178,7 +209,7 @@ export class Pony {
     const controlY = clamp(
       (this.flightStart.y + this.flightEnd.y) / 2 - Math.min(140, a.height * 0.16),
       a.top,
-      rectBottom(a) - this.height,
+      rectBottom(a) - this.size,
     );
     return {
       x: this.flightStart.x + (this.flightEnd.x - this.flightStart.x) * u,
@@ -189,14 +220,14 @@ export class Pony {
   /** Мертва петля: підліт → переворот 360° → еліпс → повернення. */
   loopPose(t: number, origin: Pt): { point: Pt; angle: number } {
     const area = this.host.workArea;
-    const availableX = Math.max(0, area.width - this.width);
-    const availableY = Math.max(0, area.height - this.height);
+    const availableX = Math.max(0, area.width - this.size);
+    const availableY = Math.max(0, area.height - this.size);
     const rx = Math.min(this.size * 0.4, availableX * 0.3);
     const ry = Math.min(this.size * 0.43, availableY * 0.35);
     // Спершу вийти в безпечну точку, а не обрізати петлю об край екрана.
     const anchor: Pt = {
-      x: clamp(origin.x, area.left + rx, rectRight(area) - this.width - rx),
-      y: clamp(origin.y, area.top + 2 * ry, rectBottom(area) - this.height),
+      x: clamp(origin.x, area.left + rx, rectRight(area) - this.size - rx),
+      y: clamp(origin.y, area.top + 2 * ry, rectBottom(area) - this.size),
     };
 
     if (t < 0.16) {
@@ -244,8 +275,8 @@ export class Pony {
     if (kind === 2) return this.loopPose(t, origin).point;
     const a = this.host.workArea;
     return {
-      x: clamp(x, a.left, rectRight(a) - this.width),
-      y: clamp(y, a.top, rectBottom(a) - this.height),
+      x: clamp(x, a.left, rectRight(a) - this.size),
+      y: clamp(y, a.top, rectBottom(a) - this.size),
     };
   }
 
@@ -296,8 +327,8 @@ export class Pony {
   beginFlight() {
     this.cancelMotion();
     const a = this.host.workArea;
-    const right = Math.max(a.left, rectRight(a) - this.width);
-    const bottom = Math.max(a.top, rectBottom(a) - this.height);
+    const right = Math.max(a.left, rectRight(a) - this.size);
+    const bottom = Math.max(a.top, rectBottom(a) - this.size);
     const corners: Pt[] = [
       { x: a.left, y: a.top }, { x: right, y: a.top },
       { x: a.left, y: bottom }, { x: right, y: bottom },
@@ -400,7 +431,7 @@ export class Pony {
     if (this.idleKind !== 0 && !this.paused) {
       this.idleTime += dt;
       const t = Math.min(1, this.idleTime / this.idleDuration);
-      this.subpixel = this.host.moveSmooth(this.idlePosition(this.idleKind, t, this.idleOrigin));
+      this.subpixel = this.moveBody(this.idlePosition(this.idleKind, t, this.idleOrigin));
       if (t >= 1) {
         this.idleKind = 0;
         this.worldX = this.left;
@@ -413,7 +444,7 @@ export class Pony {
     if (this.flying && !this.paused) {
       this.flightTime += dt;
       const t = Math.min(1, this.flightTime / this.flightDuration);
-      this.subpixel = this.host.moveSmooth(this.flightPosition(t));
+      this.subpixel = this.moveBody(this.flightPosition(t));
       if (t >= 1) {
         this.flying = false;
         this.worldX = this.left;
@@ -434,11 +465,11 @@ export class Pony {
       if (this.state === 0) {
         this.worldX += this.direction * 40 * dt;
         const a = this.host.workArea;
-        if (this.worldX < a.left || this.worldX + this.width > rectRight(a)) {
+        if (this.worldX < a.left || this.worldX + this.size > rectRight(a)) {
           this.direction = -this.direction;
-          this.worldX = clamp(this.worldX, a.left, rectRight(a) - this.width);
+          this.worldX = clamp(this.worldX, a.left, rectRight(a) - this.size);
         }
-        this.subpixel = this.host.moveSmooth({ x: this.worldX, y: this.top + this.subpixel.y });
+        this.subpixel = this.moveBody({ x: this.worldX, y: this.top + this.subpixel.y });
       }
     }
 
@@ -539,7 +570,7 @@ export class Pony {
     if (this.hidden.has(layer)) return;
     ctx.save();
     // Усередині MagicFire точка (32, 56) — лівий верхній кут тіла поні.
-    ctx.translate(this.rotationPadding, this.rotationPadding);
+    ctx.translate(this.baseX - MARGIN_SIDE, this.baseY - MARGIN_TOP);
     fx.render(ctx);
     ctx.restore();
   }
@@ -606,10 +637,13 @@ export class Pony {
         label: 'Менша / більша',
         action: () => {
           this.cancelMotion();
-          const bottom = this.top + this.height;
-          this.size = this.size === 210 ? 150 : this.size === 150 ? 280 : 210;
+          // Вікно не змінює розміру — поні просто інакше стоїть усередині,
+          // тож тримаємо копита рівно там, де вони були.
+          const foot = this.top + this.size;
+          const x = this.left;
+          this.size = this.size === 210 ? 150 : this.size === 150 ? MAX_PONY_SIZE : 210;
           this.resizePet();
-          this.host.place(this.left, bottom - this.height);
+          this.place(x, foot - this.size);
           this.clampToScreen();
           this.worldX = this.left;
         },

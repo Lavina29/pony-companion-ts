@@ -78,15 +78,15 @@ export function runGeometryTests(pony: Pony, host: Host): string[] {
   pony.size = 210;
   pony.resizePet();
   let paths = 0;
-  for (const from of corners(area, pony.width, pony.height)) {
-    for (const to of corners(area, pony.width, pony.height)) {
+  for (const from of corners(area, pony.size, pony.size)) {
+    for (const to of corners(area, pony.size, pony.size)) {
       pony.flightStart = from;
       pony.flightEnd = to;
       for (let n = 0; n <= 300; n++) {
         const p = pony.flightPosition(n / 300);
         check(
           p.x >= area.left - 0.01 && p.y >= area.top - 0.01 &&
-          p.x + pony.width <= rectRight(area) + 0.01 && p.y + pony.height <= rectBottom(area) + 0.01,
+          p.x + pony.size <= rectRight(area) + 0.01 && p.y + pony.size <= rectBottom(area) + 0.01,
           'Переліт виходить за робочу область',
         );
       }
@@ -120,7 +120,7 @@ export function runGeometryTests(pony: Pony, host: Host): string[] {
       pony.advance(0.04);
       check(
         pony.left >= area.left && pony.top >= area.top &&
-        pony.left + pony.width <= rectRight(area) && pony.top + pony.height <= rectBottom(area),
+        pony.left + pony.size <= rectRight(area) && pony.top + pony.size <= rectBottom(area),
         `Idle-режим ${kind} вийшов за екран`,
       );
     }
@@ -152,12 +152,12 @@ export function runGeometryTests(pony: Pony, host: Host): string[] {
     pony.resizePet();
     for (const face of FACINGS) {
       pony.loopFacing = face;
-      for (const origin of corners(area, pony.width, pony.height)) {
+      for (const origin of corners(area, pony.size, pony.size)) {
         for (let n = 0; n <= 200; n++) {
           const { point } = pony.loopPose(n / 200, origin);
           check(
             point.x >= area.left - 0.01 && point.y >= area.top - 0.01 &&
-            point.x + pony.width <= rectRight(area) + 0.01 && point.y + pony.height <= rectBottom(area) + 0.01,
+            point.x + pony.size <= rectRight(area) + 0.01 && point.y + pony.size <= rectBottom(area) + 0.01,
             'Петля виходить за екран',
           );
         }

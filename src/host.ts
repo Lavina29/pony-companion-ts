@@ -65,6 +65,9 @@ export class BrowserHost implements Host {
 /** Міст, який preload Electron кладе у window. */
 export interface PonyBridge {
   workArea(): Rect;
+  /** Повідомляє, що робоча область змінилася (інший монітор, панель, роздільність). */
+  onWorkAreaChanged?(listener: () => void): void;
+  /** Виставляє сталий розмір вікна. Викликається один раз, на старті. */
   setBounds(width: number, height: number): void;
   setPosition(x: number, y: number): void;
   close(): void;
@@ -76,20 +79,27 @@ declare global {
 
 /**
  * Хост Electron: точний аналог трюку з SetWindowPos.
- * Вікно позиціонується цілими пристроєвими пікселями одним викликом,
- * а дробовий залишок лишається у візуалі.
+ * Вікно має сталий розмір і лише пересувається — цілими пристроєвими
+ * пікселями одним викликом, а дробовий залишок лишається у візуалі.
  */
 export class ElectronHost implements Host {
   readonly position: Pt = { x: 0, y: 0 };
   private lastX = Number.NaN;
   private lastY = Number.NaN;
+  private cachedWorkArea: Rect | null = null;
 
-  constructor(private readonly bridge: PonyBridge) {}
-
-  get workArea(): Rect {
-    return this.bridge.workArea();
+  constructor(private readonly bridge: PonyBridge) {
+    // workArea() — синхронний IPC, а цикл рендера питає робочу область по
+    // кілька разів на кадр. Тому вона кешується, а головний процес каже,
+    // коли кеш застарів.
+    bridge.onWorkAreaChanged?.(() => { this.cachedWorkArea = null });
   }
 
+  get workArea(): Rect {
+    return (this.cachedWorkArea ??= this.bridge.workArea());
+  }
+
+  /** Розмір вікна сталий, тож це разовий виклик зі старту. */
   resize(width: number, height: number) {
     this.bridge.setBounds(Math.ceil(width), Math.ceil(height));
   }
