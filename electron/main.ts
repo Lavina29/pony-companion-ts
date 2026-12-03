@@ -38,14 +38,29 @@ ipcMain.on('pony:work-area', (event) => {
   event.returnValue = { left: x, top: y, width, height };
 });
 
+/**
+ * Геометричні API Electron приймають лише цілі числа: дробове або NaN вони
+ * відхиляють винятком "conversion failure", який у головному процесі нічим
+ * не перехоплений і вбиває застосунок. Рендерер уже округлює значення, але
+ * межа IPC — чужі дані, тож тут вони перевіряються ще раз.
+ */
+function finite(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
 ipcMain.on('pony:set-bounds', (_event, width: number, height: number) => {
-  ponyWindow?.setSize(Math.ceil(width), Math.ceil(height));
+  const w = finite(width);
+  const h = finite(height);
+  if (w === null || h === null) return;
+  // ceil, а не round: вікно, менше за полотно бодай на піксель, обрізає спрайт.
+  ponyWindow?.setSize(Math.max(1, Math.ceil(w)), Math.max(1, Math.ceil(h)));
 });
 
 ipcMain.on('pony:set-position', (_event, x: number, y: number) => {
-  // ElectronHost уже прив'язав координату до цілого ПРИСТРОЄВОГО пікселя,
-  // тож тут значення передається як є — заокруглення тільки зіпсувало б його на HiDPI.
-  ponyWindow?.setPosition(x, y);
+  const left = finite(x);
+  const top = finite(y);
+  if (left === null || top === null) return;
+  ponyWindow?.setPosition(Math.round(left), Math.round(top));
 });
 
 ipcMain.on('pony:close', () => ponyWindow?.close());

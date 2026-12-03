@@ -95,21 +95,24 @@ export class ElectronHost implements Host {
   }
 
   place(x: number, y: number) {
-    this.position.x = x;
-    this.position.y = y;
-    this.bridge.setPosition(x, y);
+    const snappedX = Math.round(x);
+    const snappedY = Math.round(y);
+    this.position.x = snappedX;
+    this.position.y = snappedY;
+    this.bridge.setPosition(snappedX, snappedY);
   }
 
   moveSmooth(point: Pt): Pt {
-    const scale = window.devicePixelRatio || 1;
-    const deviceX = Math.round(point.x * scale);
-    const deviceY = Math.round(point.y * scale);
-    const snappedX = deviceX / scale;
-    const snappedY = deviceY / scale;
-    if (deviceX !== this.lastX || deviceY !== this.lastY) {
+    // setPosition приймає ЛИШЕ цілі логічні пікселі: дробове значення Electron
+    // відхиляє з "conversion failure", а не округлює. Тому крок вікна — цілий
+    // логічний піксель, а дробовий залишок повертається і домальовується
+    // зсувом усередині canvas, тож рух лишається плавним.
+    const snappedX = Math.round(point.x);
+    const snappedY = Math.round(point.y);
+    if (snappedX !== this.lastX || snappedY !== this.lastY) {
       this.bridge.setPosition(snappedX, snappedY);
-      this.lastX = deviceX;
-      this.lastY = deviceY;
+      this.lastX = snappedX;
+      this.lastY = snappedY;
       this.position.x = snappedX;
       this.position.y = snappedY;
     }
