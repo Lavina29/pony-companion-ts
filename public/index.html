@@ -5,7 +5,9 @@
 <title>Pony Companion</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
-  /* У браузерному демо фон видно, в Electron вікно прозоре. */
+  /* Клас demo навішує main.ts — і лише у браузері.
+     В Electron фон мусить лишатися прозорим, інакше вікно видно
+     як прямокутник, і поні «возить» його за собою по екрану. */
   body.demo { background: linear-gradient(160deg, #1b1430, #2d1f3f 60%, #120d20); }
   .pony-root { cursor: grab; user-select: none; -webkit-user-drag: none; }
   .pony-root:active { cursor: grabbing; }
@@ -24,7 +26,7 @@
   .pony-report.failed { color: #ffb4b4; }
 </style>
 </head>
-<body class="demo">
+<body>
 <script type="module" src="./main.js"></script>
 </body>
 </html>

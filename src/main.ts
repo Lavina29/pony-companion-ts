@@ -85,6 +85,10 @@ function wireInput(pony: Pony, root: HTMLElement) {
 }
 
 async function main() {
+  // У браузері потрібен фон, щоб було видно, що саме намальовано;
+  // у прозорому вікні Electron будь-який фон — це видимий прямокутник.
+  if (!window.ponyBridge) document.body.classList.add('demo');
+
   const [ground, flight] = await Promise.all([
     atlasOrPlaceholder('pony.png', false),
     atlasOrPlaceholder('flight.png', true),

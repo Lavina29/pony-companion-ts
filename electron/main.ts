@@ -44,6 +44,9 @@ function create() {
     useContentSize: true,
     frame: false,
     transparent: true,
+    // Явна прозора заливка: без неї частина платформ підставляє
+    // непрозорий фон за замовчуванням, і вікно видно прямокутником.
+    backgroundColor: '#00000000',
     resizable: false,
     maximizable: false,
     fullscreenable: false,
